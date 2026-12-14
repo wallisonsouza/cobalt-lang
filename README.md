@@ -1,72 +1,113 @@
 # Cobalt
 
-Cobalt is an experimental statically typed programming language with a C-like foundation and modern syntax. Its reference implementation is written in C++23.
+Cobalt is an experimental statically typed programming language with a C-like foundation and modern syntax. The reference implementation is written in C++23.
 
-> **Status: early prototype (0.1.0).** This is a small working language core, not yet a production compiler.
+> **Status: 0.2.0 prototype.** The language has an interpreter pipeline for the documented subset. It is not yet a production or native-code compiler.
 
-## Current implementation
+## Implemented
 
-- Lexer with line-based source locations and comments.
+### Types and data
+- i64, bool, and str.
+- struct declarations with typed fields.
+- Struct construction with named fields.
+- Member reads and member assignment.
+- impl Type blocks that define methods separately from data declarations.
+- Methods with an explicit self parameter.
+
+### Functions and expressions
+- Free functions, typed parameters, and return types.
+- let immutable and var mutable bindings.
+- Local type inference.
+- Function and method calls.
+- Integer arithmetic, comparisons, equality, and logical && / ||.
+- Unary - and !.
+- Built-in print(...).
+
+### Control flow
+- if / else and chained else if.
+- while.
+- Range-based for name in start..end (end-exclusive).
+- Infinite loop.
+- break and continue.
+- Statement-form match with integer, boolean, string, and wildcard (_) patterns.
+
+### Compiler pipeline and tools
+- Lexer with line tracking and line comments.
 - Recursive-descent parser and AST.
-- Function declarations, typed parameters and return types.
-- `let` immutable and `var` mutable local declarations.
-- `i64`, `bool` and `str` values.
-- Integer, boolean and string literals.
-- Arithmetic and basic comparison/equality expressions.
-- Function calls and built-in `print(...)`.
-- Lexical scopes and local type inference.
 - Static type checking before execution.
+- Lexical scopes.
 - Tree-walking interpreter.
-- CLI commands: `tokens`, `check`, `run`, `help`.
+- CLI commands: tokens, check, run, and help.
 
-## Not implemented yet
+## Example: data separated from behavior
 
-Control-flow statements (`if`, `while`), floating-point values, structs, enums, pattern matching, generics, modules, pointers/references, arrays/slices, a standard library, and native code generation are not implemented in this milestone.
+~~~cobalt
+struct Counter {
+    value: i64
+}
 
-## Build requirements
+impl Counter {
+    fn increment(self) {
+        self.value = self.value + 1;
+    }
 
-- CMake 3.20+
-- A C++23 compiler (GCC 13+, Clang 17+, or recent MSVC)
-
-## Build
-
-```sh
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build -j
-```
-
-## Run the example
-
-```sh
-./build/cobalt check examples/hello.co
-./build/cobalt run examples/hello.co
-./build/cobalt tokens examples/hello.co
-```
-
-Example:
-
-```cobalt
-fn add(a: i64, b: i64) -> i64 {
-    return a + b;
+    fn current(self) -> i64 {
+        return self.value;
+    }
 }
 
 fn main() -> i64 {
-    let answer = add(20, 22);
-    print("The answer is:");
-    print(answer);
+    var counter = Counter { value: 0 };
+
+    for i in 0..3 {
+        counter.increment();
+    }
+
+    if (counter.current() == 3) {
+        print("three");
+    } else {
+        print("unexpected");
+    }
+
+    match (counter.current()) {
+        3 => { print("matched"); },
+        _ => { print("other"); }
+    }
+
     return 0;
 }
-```
+~~~
 
-## Roadmap
+A struct describes the shape of data. An impl block adds operations to that type without placing behavior inside the data declaration. Methods receive the object through an explicit self parameter.
 
-1. Improve diagnostics and source spans.
-2. Add control flow and more expression types.
-3. Add name resolution and stronger type rules.
-4. Add structs, enums and pattern matching.
-5. Design modules, generics and explicit memory operations.
-6. Evaluate native code generation.
+## Build
+
+Requirements:
+- CMake 3.20+
+- A C++23 compiler (GCC 13+, Clang 17+, or recent MSVC)
+
+~~~sh
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build -j
+ctest --test-dir build --output-on-failure
+~~~
+
+## Run
+
+~~~sh
+./build/cobalt check examples/hello.co
+./build/cobalt run examples/hello.co
+./build/cobalt check examples/control_flow_and_impl.co
+./build/cobalt run examples/control_flow_and_impl.co
+./build/cobalt tokens examples/control_flow_and_impl.co
+~~~
+
+## Current limitations
+
+This milestone does not yet implement enums or enum-variant matching, generics, traits/interfaces, modules/imports, pointers/references, arrays/slices, floating-point values, closures, mutable for-loop variables, expression-form match, exhaustive-match analysis, definite-return analysis, or native code generation. Struct fields are currently mutable through a struct value; ownership and borrowing rules are not implemented.
+
+The implementation is intentionally being expanded in small, testable milestones. See the commit history for progress.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See LICENSE.
