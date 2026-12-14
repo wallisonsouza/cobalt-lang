@@ -1,3 +1,6 @@
+#include <cctype>
+#include <iterator>
+#include <initializer_list>
 #include <cstdint>
 #include <fstream>
 #include <iostream>
