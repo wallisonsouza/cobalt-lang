@@ -1,0 +1,55 @@
+struct Counter {
+    value: i64
+}
+
+impl Counter {
+    fn increment(self) {
+        self.value = self.value + 1;
+    }
+
+    fn current(self) -> i64 {
+        return self.value;
+    }
+}
+
+fn main() -> i64 {
+    var counter: Counter = Counter { value: 0 };
+
+    for i in 0..3 {
+        counter.increment();
+    }
+
+    if (counter.current() == 3) {
+        print("if / else: ok");
+    } else {
+        print("unexpected value");
+    }
+
+    match (counter.current()) {
+        3 => {
+            print("match: three");
+        },
+        _ => {
+            print("match: other");
+        }
+    }
+
+    var i: i64 = 0;
+    while (i < 2) {
+        i = i + 1;
+        if (i == 1) {
+            continue;
+        }
+        print(i);
+    }
+
+    loop {
+        counter.increment();
+        if (counter.current() >= 5) {
+            break;
+        }
+    }
+
+    print(counter.current());
+    return 0;
+}
