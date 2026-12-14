@@ -289,7 +289,10 @@ class Parser {
                 MatchArm arm;
                 if (kind()==K::Int||kind()==K::Str||kind()==K::True||kind()==K::False) {
                     arm.patternKind=kind(); arm.pattern=tokens_[pos_++].text;
-                } else { arm.patternKind=K::Id; arm.pattern=need(K::Id,"expected match pattern").text; }
+                } else {
+                    arm.patternKind=K::Id; arm.pattern=need(K::Id,"expected match pattern").text;
+                    if(arm.pattern!="_") throw Error("parser: only _ is supported as an identifier pattern");
+                }
                 need(K::FatArrow,"expected => after pattern"); arm.body=block();
                 m->arms.push_back(std::move(arm)); eat(K::Comma);
             }
@@ -502,11 +505,20 @@ public:
             if(structs_.contains(s.name)) throw Error("type: duplicate struct "+s.name);
             structs_[s.name]=&s;
         }
-        for(const auto& s:p.structs) for(const auto& f:s.fields) {
-            if(f.typeName!="i64"&&f.typeName!="bool"&&f.typeName!="str"&&!structs_.contains(f.typeName))
-                throw Error("type: unknown field type "+f.typeName);
+        for(const auto& s:p.structs) {
+            std::unordered_map<std::string,bool> fieldNames;
+            for(const auto& f:s.fields) {
+                if(fieldNames[f.name]) throw Error("type: duplicate field "+s.name+"."+f.name);
+                fieldNames[f.name]=true;
+                if(f.typeName!="i64"&&f.typeName!="bool"&&f.typeName!="str"&&!structs_.contains(f.typeName))
+                    throw Error("type: unknown field type "+f.typeName);
+            }
         }
         for(const auto& f:p.functions) {
+            if(f.returnType!="void"&&f.returnType!="i64"&&f.returnType!="bool"&&f.returnType!="str"&&!structs_.contains(f.returnType))
+                throw Error("type: unknown return type "+f.returnType);
+            if(!f.owner.empty()&&(f.params.empty()||f.params.front().name!="self"||f.params.front().typeName!=f.owner))
+                throw Error("type: method "+f.owner+"."+f.name+" must declare self as its first parameter");
             const auto key=f.owner.empty()?f.name:f.owner+"::"+f.name;
             if(functions_.contains(key)) throw Error("type: duplicate function "+key);
             if(!f.owner.empty()&&!structs_.contains(f.owner)) throw Error("type: impl for unknown struct "+f.owner);
@@ -525,6 +537,7 @@ public:
             checkBlock(*f.body);
         }
         if(!functions_.contains("main")) throw Error("type: missing fn main");
+        if(!functions_.at("main")->params.empty()) throw Error("type: fn main must not take parameters");
     }
 };
 
