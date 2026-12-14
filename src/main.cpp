@@ -152,7 +152,7 @@ struct For : Stmt { std::string name; E first,last; S body; };
 struct Loop : Stmt { S body; };
 struct Break : Stmt {};
 struct Continue : Stmt {};
-struct MatchArm { std::string pattern; S body; };
+struct MatchArm { std::string pattern; K patternKind=K::Id; S body; };
 struct Match : Stmt { E value; std::vector<MatchArm> arms; };
 
 struct Param { std::string name,typeName; };
@@ -287,8 +287,9 @@ class Parser {
             m->value=expression(); need(K::Rp,"expected ) after match value"); need(K::Lb,"expected { after match");
             while (kind()!=K::Rb && kind()!=K::End) {
                 MatchArm arm;
-                if (eat(K::Int)||eat(K::Str)||eat(K::True)||eat(K::False)) arm.pattern=tokens_[pos_-1].text;
-                else arm.pattern=need(K::Id,"expected match pattern").text;
+                if (kind()==K::Int||kind()==K::Str||kind()==K::True||kind()==K::False) {
+                    arm.patternKind=kind(); arm.pattern=tokens_[pos_++].text;
+                } else { arm.patternKind=K::Id; arm.pattern=need(K::Id,"expected match pattern").text; }
                 need(K::FatArrow,"expected => after pattern"); arm.body=block();
                 m->arms.push_back(std::move(arm)); eat(K::Comma);
             }
@@ -486,8 +487,8 @@ class Checker {
             for(const auto& arm:m->arms) {
                 if(arm.pattern=="_") { if(hasDefault) throw Error("type: duplicate default match arm"); hasDefault=true; }
                 else {
-                    std::string patternType=arm.pattern=="true"||arm.pattern=="false"?"bool":
-                        (!arm.pattern.empty()&&arm.pattern.front()=='"'?"str":"i64");
+                    std::string patternType=arm.patternKind==K::True||arm.patternKind==K::False?"bool":
+                        arm.patternKind==K::Str?"str":"i64";
                     require(patternType,valueType,"match pattern type does not match value type");
                 }
                 checkStmt(*arm.body);
@@ -648,8 +649,9 @@ class VM {
             for(const auto& arm:m->arms) {
                 if(arm.pattern=="_") { fallback=&arm; continue; }
                 Value pattern;
-                if(arm.pattern=="true") pattern=true; else if(arm.pattern=="false") pattern=false;
-                else if(!arm.pattern.empty()&&arm.pattern.front()=='"') pattern=arm.pattern.substr(1,arm.pattern.size()-2);
+                if(arm.patternKind==K::True) pattern=true;
+                else if(arm.patternKind==K::False) pattern=false;
+                else if(arm.patternKind==K::Str) pattern=arm.pattern;
                 else pattern=static_cast<int64_t>(std::stoll(arm.pattern));
                 if(value==pattern) { exec(*arm.body); return; }
             }
