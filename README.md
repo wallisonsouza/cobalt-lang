@@ -111,3 +111,8 @@ The implementation is intentionally being expanded in small, testable milestones
 ## License
 
 MIT. See LICENSE.
+
+
+## Next language milestone
+
+The design target for enums, destructuring patterns, generics, traits, stronger type inference, modules, and ownership/references is documented in [the Cobalt 0.3 design](docs/language-v0.3-design.md). This is a specification, not a claim that these features are implemented in the current interpreter.
