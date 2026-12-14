@@ -34,6 +34,24 @@ fn main() -> i64 {
         }
     }
 
+    match (true) {
+        true => {
+            print("boolean match: true");
+        },
+        false => {
+            print("boolean match: false");
+        }
+    }
+
+    match ("cobalt") {
+        "cobalt" => {
+            print("string match: cobalt");
+        },
+        _ => {
+            print("string match: other");
+        }
+    }
+
     var i: i64 = 0;
     while (i < 2) {
         i = i + 1;
