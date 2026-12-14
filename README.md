@@ -1,24 +1,36 @@
 # Cobalt
 
-Cobalt is an experimental programming language project implemented in modern C++23.
+Cobalt is an experimental statically typed programming language with a C-like foundation and modern syntax. The reference implementation is written in C++23.
 
-The goal is to explore a clean, expressive language design with a complete implementation pipeline, including:
+> **Status:** early prototype. The repository is being developed incrementally. Features are only considered implemented when source code and tests exist.
 
-- Lexical analysis (lexer)
-- Parsing and abstract syntax trees (parser / AST)
-- Type checking
-- Type inference
-- Diagnostics and error reporting
-- Runtime or code-generation stages as the implementation evolves
+## Design goals
 
-## Status
+- Predictable, explicit low-level control.
+- Static type checking and local type inference.
+- Useful source diagnostics.
+- Simple syntax and readable code.
+- Abstractions designed for low or zero runtime overhead.
 
-This repository is the starting point for the Cobalt language implementation. The language specification and compiler are under active development; features should be considered experimental until implemented and tested.
+The long-term design includes structs, enums, pattern matching, generics, modules, explicit pointers/references, and result-based error handling. These are design goals, not claims about the current implementation.
 
-## Building
+## Planned compiler pipeline
 
-Build instructions will be added once the initial project structure and build configuration are in place.
+1. Source management and diagnostics
+2. Lexer / tokenization
+3. Parser and abstract syntax tree
+4. Name resolution and lexical scopes
+5. Type checking and local inference
+6. Interpreter for early execution
+7. Later: native code generation and standard library
+
+## Build requirements
+
+- CMake 3.20+
+- A C++23 compiler (GCC 13+, Clang 17+, or recent MSVC)
+
+Build instructions and examples will be added with the first executable compiler milestone.
 
 ## License
 
-No license has been selected yet.
+MIT. See [LICENSE](LICENSE).
