@@ -1,0 +1,11 @@
+fn add(a: i64, b: i64) -> i64 {
+    return a + b;
+}
+
+fn main() -> i64 {
+    let answer = add(20, 22);
+    print("The answer is:");
+    print(answer);
+    var count: i64 = 3;
+    return 0;
+}
