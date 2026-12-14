@@ -102,6 +102,27 @@ ctest --test-dir build --output-on-failure
 ./build/cobalt tokens examples/control_flow_and_impl.co
 ~~~
 
+## Source layout
+
+The implementation is split by compiler responsibility and language feature:
+
+```text
+src/
+  main.cpp                 CLI entry point
+  lexer.hpp                tokens and lexical analysis
+  ast.hpp                  AST umbrella header
+  ast/
+    core.hpp               expressions, declarations and common AST nodes
+    flow_control.hpp       if, while, for, loop, break and continue nodes
+    data_control.hpp       struct declarations/construction and match nodes
+  parser.hpp               recursive-descent parser
+  types.hpp                runtime values, objects and execution signals
+  checker.hpp              static type checking
+  vm.hpp                   tree-walking interpreter
+```
+
+The AST feature headers are intentionally separate: adding a new control-flow construct should not require mixing its node definition with struct/match data nodes. The parser, checker and VM consume the shared AST through `ast.hpp`.
+
 ## Current limitations
 
 This milestone does not yet implement enums or enum-variant matching, generics, traits/interfaces, modules/imports, pointers/references, arrays/slices, floating-point values, closures, mutable for-loop variables, expression-form match, exhaustive-match analysis, definite-return analysis, or native code generation. Struct fields are currently mutable through a struct value; ownership and borrowing rules are not implemented.
