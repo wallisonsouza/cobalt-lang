@@ -14,7 +14,7 @@ namespace cobalt {
 struct Error : std::runtime_error { using std::runtime_error::runtime_error; };
 enum class K {
     End, Id, Int, Str,
-    Fn, Struct, Impl, Let, Var, Return, True, False,
+    Fn, Struct, Enum, Impl, Let, Var, Return, True, False,
     If, Else, While, For, In, Loop, Break, Continue, Match,
     Lp, Rp, Lb, Rb, Colon, Semi, Comma, Dot, DotDot, Arrow, FatArrow,
     Plus, Minus, Star, Slash, Percent, Eq, EqEq, Bang, BangEq,
@@ -63,7 +63,7 @@ public:
                 std::string word(1, c);
                 while (std::isalnum(static_cast<unsigned char>(peek())) || peek() == '_') word += take();
                 static const std::unordered_map<std::string, K> keywords{
-                    {"fn",K::Fn},{"struct",K::Struct},{"impl",K::Impl},
+                    {"fn",K::Fn},{"struct",K::Struct},{"enum",K::Enum},{"impl",K::Impl},
                     {"let",K::Let},{"var",K::Var},{"return",K::Return},
                     {"true",K::True},{"false",K::False},{"if",K::If},
                     {"else",K::Else},{"while",K::While},{"for",K::For},
