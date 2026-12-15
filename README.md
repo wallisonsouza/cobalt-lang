@@ -9,6 +9,8 @@ Cobalt is an experimental statically typed programming language with a C-like fo
 ### Types and data
 - i64, bool, and str.
 - struct declarations with typed fields.
+- enum declarations with unit and single-payload variants.
+- Enum variant construction and payload extraction through match.
 - Struct construction with named fields.
 - Member reads and member assignment.
 - impl Type blocks that define methods separately from data declarations.
@@ -29,7 +31,8 @@ Cobalt is an experimental statically typed programming language with a C-like fo
 - Range-based for name in start..end (end-exclusive).
 - Infinite loop.
 - break and continue.
-- Statement-form match with integer, boolean, string, and wildcard (_) patterns.
+- Statement-form match with integer, boolean, string, enum-variant, payload-binding, and wildcard (_) patterns.
+- Exhaustive matching for enums, with duplicate and invalid variant checks.
 
 ### Compiler pipeline and tools
 - Lexer with line tracking and line comments.
@@ -99,6 +102,8 @@ ctest --test-dir build --output-on-failure
 ./build/cobalt run examples/hello.co
 ./build/cobalt check examples/control_flow_and_impl.co
 ./build/cobalt run examples/control_flow_and_impl.co
+./build/cobalt check examples/enums_and_adts.co
+./build/cobalt run examples/enums_and_adts.co
 ./build/cobalt tokens examples/control_flow_and_impl.co
 ~~~
 
@@ -125,7 +130,7 @@ The AST feature headers are intentionally separate: adding a new control-flow co
 
 ## Current limitations
 
-This milestone does not yet implement enums or enum-variant matching, generics, traits/interfaces, modules/imports, pointers/references, arrays/slices, floating-point values, closures, mutable for-loop variables, expression-form match, exhaustive-match analysis, definite-return analysis, or native code generation. Struct fields are currently mutable through a struct value; ownership and borrowing rules are not implemented.
+This milestone supports enums with unit variants and variants carrying one typed payload, plus exhaustive statement-form matching and one payload binding. It does not yet implement multiple named/tuple payload fields, nested destructuring, match guards, expression-form match, generics, traits/interfaces, modules/imports, pointers/references, arrays/slices, floating-point values, closures, mutable for-loop variables, definite-return analysis, or native code generation. Struct fields are currently mutable through a struct value; ownership and borrowing rules are not implemented.
 
 The implementation is intentionally being expanded in small, testable milestones. See the commit history for progress.
 
