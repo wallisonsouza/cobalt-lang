@@ -190,6 +190,10 @@ class Checker {
 public:
     explicit Checker(const Program& p):program_(p) {
         for(const auto& e:p.enums) {
+            if(structs_.contains(e.name) || std::any_of(p.structs.begin(),p.structs.end(),[&](const StructDecl& s){return s.name==e.name;}))
+                throw Error("type: duplicate type name "+e.name);
+            if(std::any_of(p.enums.begin(),p.enums.end(),[&](const EnumDecl& other){return &other!=&e && other.name==e.name;}))
+                throw Error("type: duplicate enum "+e.name);
             if(e.variants.empty()) throw Error("type: enum "+e.name+" must declare at least one variant");
             for(const auto& v:e.variants) {
                 if(variants_.contains(v.name)) throw Error("type: duplicate enum variant "+v.name);
@@ -200,6 +204,11 @@ public:
         for(const auto& s:p.structs) {
             if(structs_.contains(s.name)) throw Error("type: duplicate struct "+s.name);
             structs_[s.name]=&s;
+        }
+        for(const auto& e:p.enums) for(const auto& variant:e.variants) for(const auto& payloadType:variant.payloadTypes) {
+            const bool known=payloadType=="i64"||payloadType=="bool"||payloadType=="str"||
+                structs_.contains(payloadType)||std::any_of(p.enums.begin(),p.enums.end(),[&](const EnumDecl& other){return other.name==payloadType;});
+            if(!known) throw Error("type: unknown payload type "+payloadType+" in variant "+variant.name);
         }
         for(const auto& s:p.structs) {
             std::unordered_map<std::string,bool> fieldNames;
