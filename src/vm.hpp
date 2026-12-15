@@ -6,6 +6,7 @@ namespace cobalt {
 class VM {
     std::unordered_map<std::string,const Function*> functions_;
     std::unordered_map<std::string,const StructDecl*> structs_;
+    std::unordered_map<std::string,std::pair<const EnumDecl*,const EnumVariant*>> variants_;
     std::vector<std::unordered_map<std::string,Cell>> scopes_;
     static bool truth(const Value& v) { if(auto*b=std::get_if<bool>(&v)) return *b; throw Error("runtime: expected bool"); }
     Cell& lookup(const std::string& name) {
@@ -16,7 +17,13 @@ class VM {
     }
     Value eval(const Expr& e) {
         if(auto*l=dynamic_cast<const Literal*>(&e)) return l->value;
-        if(auto*n=dynamic_cast<const Name*>(&e)) return lookup(n->value).value;
+        if(auto*n=dynamic_cast<const Name*>(&e)) {
+            auto variant=variants_.find(n->value);
+            if(variant!=variants_.end()) {
+                auto object=std::make_shared<Object>(); object->typeName=variant->second.first->name; object->variantName=n->value; return object;
+            }
+            return lookup(n->value).value;
+        }
         if(auto*u=dynamic_cast<const Unary*>(&e)) {
             auto v=eval(*u->rhs);
             if(u->op==K::Bang) return !truth(v);
@@ -53,6 +60,12 @@ class VM {
         }
         if(auto*c=dynamic_cast<const Call*>(&e)) {
             if(auto*n=dynamic_cast<const Name*>(c->callee.get())) {
+                auto variant=variants_.find(n->value);
+                if(variant!=variants_.end()) {
+                    auto object=std::make_shared<Object>(); object->typeName=variant->second.first->name; object->variantName=n->value;
+                    for(const auto& arg:c->args) object->payload.push_back(eval(*arg));
+                    return object;
+                }
                 if(n->value=="print") { auto v=eval(*c->args.at(0)); print(v); return int64_t(0); }
                 std::vector<Value> args; for(const auto& a:c->args) args.push_back(eval(*a));
                 return invoke(*functions_.at(n->value),args);
@@ -70,7 +83,7 @@ class VM {
         if(auto*x=std::get_if<int64_t>(&v)) std::cout<<*x;
         else if(auto*x=std::get_if<bool>(&v)) std::cout<<(*x?"true":"false");
         else if(auto*x=std::get_if<std::string>(&v)) std::cout<<*x;
-        else { auto o=std::get<std::shared_ptr<Object>>(v); std::cout<<o->typeName<<"{...}"; }
+        else { auto o=std::get<std::shared_ptr<Object>>(v); if(!o->variantName.empty()) { std::cout<<o->variantName; if(!o->payload.empty()) std::cout<<"(...)"; } else std::cout<<o->typeName<<"{...}"; }
         std::cout<<'\n';
     }
     void exec(const Stmt& s) {
@@ -116,8 +129,18 @@ class VM {
         if(dynamic_cast<const Continue*>(&s)) throw ContinueSignal{};
         if(auto*m=dynamic_cast<const Match*>(&s)) {
             auto value=eval(*m->value); const MatchArm* fallback=nullptr;
+            auto object=std::get_if<std::shared_ptr<Object>>(&value);
             for(const auto& arm:m->arms) {
                 if(arm.pattern=="_") { fallback=&arm; continue; }
+                if(object && !(*object)->variantName.empty()) {
+                    if((*object)->variantName==arm.pattern) {
+                        scopes_.emplace_back();
+                        if(!arm.binding.empty()) scopes_.back()[arm.binding]={(*object)->payload.at(0),false};
+                        try { exec(*arm.body); } catch(...) { scopes_.pop_back(); throw; }
+                        scopes_.pop_back(); return;
+                    }
+                    continue;
+                }
                 Value pattern;
                 if(arm.patternKind==K::True) pattern=true;
                 else if(arm.patternKind==K::False) pattern=false;
@@ -141,6 +164,7 @@ public:
     explicit VM(const Program& p) {
         for(const auto& f:p.functions) functions_[f.owner.empty()?f.name:f.owner+"::"+f.name]=&f;
         for(const auto& s:p.structs) structs_[s.name]=&s;
+        for(const auto& e:p.enums) for(const auto& variant:e.variants) variants_[variant.name]={&e,&variant};
     }
     void run() {
         auto it=functions_.find("main"); if(it==functions_.end()) throw Error("runtime: missing fn main");
