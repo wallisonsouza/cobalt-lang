@@ -132,7 +132,10 @@ class Parser {
                     arm.patternKind=kind(); arm.pattern=tokens_[pos_++].text;
                 } else {
                     arm.patternKind=K::Id; arm.pattern=need(K::Id,"expected match pattern").text;
-                    if(arm.pattern!="_") throw Error("parser: only _ is supported as an identifier pattern");
+                    if(arm.pattern!="_" && eat(K::Lp)) {
+                        arm.binding=need(K::Id,"expected binding name in enum pattern").text;
+                        need(K::Rp,"expected ) after enum pattern");
+                    }
                 }
                 need(K::FatArrow,"expected => after pattern"); arm.body=block();
                 m->arms.push_back(std::move(arm)); eat(K::Comma);
@@ -168,7 +171,21 @@ public:
     Program run() {
         Program p;
         while (kind()!=K::End) {
-            if (eat(K::Struct)) {
+            if (eat(K::Enum)) {
+                EnumDecl e; e.name=need(K::Id,"expected enum name").text;
+                need(K::Lb,"expected { after enum name");
+                while(kind()!=K::Rb && kind()!=K::End) {
+                    EnumVariant v; v.name=need(K::Id,"expected enum variant name").text;
+                    if(eat(K::Lp)) {
+                        v.payloadTypes.push_back(typeName());
+                        while(eat(K::Comma)) v.payloadTypes.push_back(typeName());
+                        need(K::Rp,"expected ) after enum payload types");
+                    }
+                    e.variants.push_back(std::move(v));
+                    if(!eat(K::Comma) && kind()!=K::Rb) need(K::Semi,"expected , between enum variants");
+                }
+                need(K::Rb,"expected } after enum"); p.enums.push_back(std::move(e));
+            } else if (eat(K::Struct)) {
                 StructDecl s; s.name=need(K::Id,"expected struct name").text; need(K::Lb,"expected { after struct name");
                 while (kind()!=K::Rb && kind()!=K::End) {
                     Field f; f.name=need(K::Id,"expected field name").text; need(K::Colon,"expected : after field");
