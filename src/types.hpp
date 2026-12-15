@@ -3,7 +3,7 @@
 
 namespace cobalt {
 using Fields = std::unordered_map<std::string,Value>;
-struct Object { std::string typeName; Fields fields; };
+struct Object { std::string typeName; std::string variantName; std::vector<Value> payload; Fields fields; };
 std::string typeOf(const Value& v) {
     if (std::holds_alternative<int64_t>(v)) return "i64";
     if (std::holds_alternative<bool>(v)) return "bool";
