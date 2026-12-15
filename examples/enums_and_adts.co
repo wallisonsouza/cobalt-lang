@@ -1,0 +1,41 @@
+enum Option {
+    None,
+    Some(i64)
+}
+
+enum Result {
+    Ok(i64),
+    Error(str)
+}
+
+fn maybe_value(enabled: bool) -> Option {
+    if (enabled) {
+        return Some(42);
+    }
+    return None;
+}
+
+fn main() -> i64 {
+    let value: Option = maybe_value(true);
+
+    match (value) {
+        Some(number) => {
+            print(number);
+        },
+        None => {
+            print("No value");
+        }
+    }
+
+    let result: Result = Error("something went wrong");
+    match (result) {
+        Ok(code) => {
+            print(code);
+        },
+        Error(message) => {
+            print(message);
+        }
+    }
+
+    return 0;
+}
