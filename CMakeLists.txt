@@ -11,3 +11,5 @@ add_test(NAME cobalt_check_example COMMAND cobalt check ${CMAKE_SOURCE_DIR}/exam
 add_test(NAME cobalt_run_example COMMAND cobalt run ${CMAKE_SOURCE_DIR}/examples/hello.co)
 add_test(NAME cobalt_check_control_flow COMMAND cobalt check ${CMAKE_SOURCE_DIR}/examples/control_flow_and_impl.co)
 add_test(NAME cobalt_run_control_flow COMMAND cobalt run ${CMAKE_SOURCE_DIR}/examples/control_flow_and_impl.co)
+add_test(NAME cobalt_check_enums COMMAND cobalt check ${CMAKE_SOURCE_DIR}/examples/enums_and_adts.co)
+add_test(NAME cobalt_run_enums COMMAND cobalt run ${CMAKE_SOURCE_DIR}/examples/enums_and_adts.co)
