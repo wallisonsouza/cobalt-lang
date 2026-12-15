@@ -6,6 +6,7 @@ class Checker {
     const Program& program_;
     std::unordered_map<std::string,const Function*> functions_;
     std::unordered_map<std::string,const StructDecl*> structs_;
+    std::unordered_map<std::string,std::pair<const EnumDecl*,const EnumVariant*>> variants_;
     std::vector<Scope> scopes_;
     std::string returnType_;
     int loopDepth_=0;
@@ -28,7 +29,14 @@ class Checker {
     }
     std::string checkExpr(const Expr& e) {
         if(auto*l=dynamic_cast<const Literal*>(&e)) return std::holds_alternative<int64_t>(l->value)?"i64":std::holds_alternative<bool>(l->value)?"bool":"str";
-        if(auto*n=dynamic_cast<const Name*>(&e)) return lookup(n->value).first;
+        if(auto*n=dynamic_cast<const Name*>(&e)) {
+            auto variant=variants_.find(n->value);
+            if(variant!=variants_.end()) {
+                if(!variant->second.second->payloadTypes.empty()) throw Error("type: enum variant "+n->value+" requires payload arguments");
+                return variant->second.first->name;
+            }
+            return lookup(n->value).first;
+        }
         if(auto*u=dynamic_cast<const Unary*>(&e)) {
             auto t=checkExpr(*u->rhs);
             if(u->op==K::Minus) { require(t,"i64","unary - requires i64"); return "i64"; }
@@ -65,6 +73,13 @@ class Checker {
         }
         if(auto*c=dynamic_cast<const Call*>(&e)) {
             if(auto*n=dynamic_cast<const Name*>(c->callee.get())) {
+                auto variant=variants_.find(n->value);
+                if(variant!=variants_.end()) {
+                    const auto& expected=variant->second.second->payloadTypes;
+                    if(c->args.size()!=expected.size()) throw Error("type: wrong payload count for enum variant "+n->value);
+                    for(size_t i=0;i<expected.size();++i) require(checkExpr(*c->args[i]),expected[i],"invalid payload type for "+n->value);
+                    return variant->second.first->name;
+                }
                 if(n->value=="print") {
                     if(c->args.size()!=1) throw Error("type: print expects exactly one argument");
                     checkExpr(*c->args[0]); return "void";
@@ -134,20 +149,53 @@ class Checker {
         }
         if(auto*m=dynamic_cast<const Match*>(&s)) {
             auto valueType=checkExpr(*m->value); bool hasDefault=false;
+            std::unordered_map<std::string,bool> covered;
+            auto enumIt=std::find_if(program_.enums.begin(),program_.enums.end(),[&](const EnumDecl& e){return e.name==valueType;});
             for(const auto& arm:m->arms) {
-                if(arm.pattern=="_") { if(hasDefault) throw Error("type: duplicate default match arm"); hasDefault=true; }
-                else {
+                if(arm.pattern=="_") {
+                    if(hasDefault) throw Error("type: duplicate default match arm");
+                    hasDefault=true;
+                    if(!arm.binding.empty()) throw Error("type: wildcard pattern cannot bind a value");
+                } else if(enumIt!=program_.enums.end()) {
+                    auto variant=variants_.find(arm.pattern);
+                    if(variant==variants_.end() || variant->second.first->name!=valueType)
+                        throw Error("type: unknown variant "+arm.pattern+" for "+valueType);
+                    if(covered[arm.pattern]) throw Error("type: duplicate match variant "+arm.pattern);
+                    covered[arm.pattern]=true;
+                    const auto& payload=variant->second.second->payloadTypes;
+                    if(payload.empty()&&!arm.binding.empty()) throw Error("type: unit variant "+arm.pattern+" has no payload");
+                    if(!payload.empty()&&arm.binding.empty()) throw Error("type: variant "+arm.pattern+" requires a payload binding");
+                    scopes_.emplace_back();
+                    if(!arm.binding.empty()) scopes_.back()[arm.binding]={payload.front(),false};
+                    checkStmt(*arm.body);
+                    scopes_.pop_back();
+                    continue;
+                } else {
+                    if(!arm.binding.empty()) throw Error("type: payload bindings require an enum value");
                     std::string patternType=arm.patternKind==K::True||arm.patternKind==K::False?"bool":
                         arm.patternKind==K::Str?"str":"i64";
                     require(patternType,valueType,"match pattern type does not match value type");
                 }
                 checkStmt(*arm.body);
             }
-            if(m->arms.empty()) throw Error("type: match requires at least one arm"); return;
+            if(m->arms.empty()) throw Error("type: match requires at least one arm");
+            if(enumIt!=program_.enums.end()&&!hasDefault) {
+                for(const auto& variant:enumIt->variants) if(!covered[variant.name])
+                    throw Error("type: non-exhaustive match; missing "+variant.name);
+            }
+            return;
         }
     }
 public:
     explicit Checker(const Program& p):program_(p) {
+        for(const auto& e:p.enums) {
+            if(e.variants.empty()) throw Error("type: enum "+e.name+" must declare at least one variant");
+            for(const auto& v:e.variants) {
+                if(variants_.contains(v.name)) throw Error("type: duplicate enum variant "+v.name);
+                if(v.payloadTypes.size()>1) throw Error("type: this Cobalt milestone supports one payload per enum variant");
+                variants_[v.name]={&e,&v};
+            }
+        }
         for(const auto& s:p.structs) {
             if(structs_.contains(s.name)) throw Error("type: duplicate struct "+s.name);
             structs_[s.name]=&s;
@@ -157,12 +205,12 @@ public:
             for(const auto& f:s.fields) {
                 if(fieldNames[f.name]) throw Error("type: duplicate field "+s.name+"."+f.name);
                 fieldNames[f.name]=true;
-                if(f.typeName!="i64"&&f.typeName!="bool"&&f.typeName!="str"&&!structs_.contains(f.typeName))
+                if(f.typeName!="i64"&&f.typeName!="bool"&&f.typeName!="str"&&!structs_.contains(f.typeName)&&std::none_of(p.enums.begin(),p.enums.end(),[&](const EnumDecl& e){return e.name==f.typeName;}))
                     throw Error("type: unknown field type "+f.typeName);
             }
         }
         for(const auto& f:p.functions) {
-            if(f.returnType!="void"&&f.returnType!="i64"&&f.returnType!="bool"&&f.returnType!="str"&&!structs_.contains(f.returnType))
+            if(f.returnType!="void"&&f.returnType!="i64"&&f.returnType!="bool"&&f.returnType!="str"&&!structs_.contains(f.returnType)&&std::none_of(p.enums.begin(),p.enums.end(),[&](const EnumDecl& e){return e.name==f.returnType;}))
                 throw Error("type: unknown return type "+f.returnType);
             if(!f.owner.empty()&&(f.params.empty()||f.params.front().name!="self"||f.params.front().typeName!=f.owner))
                 throw Error("type: method "+f.owner+"."+f.name+" must declare self as its first parameter");
@@ -176,7 +224,7 @@ public:
         for(const auto& f:program_.functions) {
             scopes_.clear(); scopes_.emplace_back(); returnType_=f.returnType; loopDepth_=0;
             for(const auto& p:f.params) {
-                if(p.typeName!="i64"&&p.typeName!="bool"&&p.typeName!="str"&&!structs_.contains(p.typeName))
+                if(p.typeName!="i64"&&p.typeName!="bool"&&p.typeName!="str"&&!structs_.contains(p.typeName)&&std::none_of(program_.enums.begin(),program_.enums.end(),[&](const EnumDecl& e){return e.name==p.typeName;}))
                     throw Error("type: unknown parameter type "+p.typeName);
                 if(scopes_.back().contains(p.name)) throw Error("type: duplicate parameter "+p.name);
                 scopes_.back()[p.name]={p.typeName,false};
